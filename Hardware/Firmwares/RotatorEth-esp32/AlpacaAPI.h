@@ -2659,7 +2659,7 @@ public :
 
 private :
 	NetworkServer *mRestServer;
-	Application  *m_AlpacaRestServer;
+	awot::HttpServer  *m_AlpacaRestServer;
 	int m_nRestPort;
 };
 
@@ -2678,8 +2678,7 @@ DomeAlpacaServer::DomeAlpacaServer(int port)
 void DomeAlpacaServer::startServer()
 {
 	mRestServer = new NetworkServer(m_nRestPort);
-	m_AlpacaRestServer = new Application();
-
+	m_AlpacaRestServer = new awot::HttpServer();
 	DBPrintln("m_AlpacaRestServer starting");
 	DBPrintln("m_AlpacaRestServer UUID : " + String(uuid.toCharArray()));
 	mRestServer->begin();
