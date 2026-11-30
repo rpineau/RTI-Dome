@@ -14,6 +14,7 @@
 #include <aWOT.h>
 #include <esp_wifi.h>
 
+#include "config.h"
 #include "EtherMac.h"
 #include "dome_controller_html.h"
 
@@ -1687,7 +1688,7 @@ void wifiSSIDValue(Request &req, Response &res)
 	String SSID;
 	String shutterMessage;
 
-	Rotator->getWiFiConfig(l_WifiConfig);
+	globalConfig->getWiFiConfig(l_WifiConfig);
 
 	if(req.method() == Request::PUT) {
 		JsonDocument FormData;
@@ -1703,7 +1704,7 @@ void wifiSSIDValue(Request &req, Response &res)
 				l_WifiConfig.sSSID = FormData["value"].as<String>();
 				DBPrintln(String(__func__) + " : l_WifiConfig.sSSID : " + l_WifiConfig.sSSID);
 
-				Rotator->setSSID(l_WifiConfig.sSSID);
+				globalConfig->setSSID(l_WifiConfig.sSSID);
 				// send new SSID to shutter
 				shutterMessage = String(SHUTTER_SSID) + l_WifiConfig.sSSID + "#";
 				shutterClient.write(shutterMessage .c_str(), shutterMessage.length());
@@ -1755,12 +1756,12 @@ void useDHCPState(Request &req, Response &res)
 		else {
 			if(FormData["value"].is<bool>()) {
 				bUseDhcp = FormData["value"];
-				Rotator->setDHCPFlag(bUseDhcp);
+				globalConfig->setDHCPFlag(bUseDhcp);
 			}
 		}
 	}
 
-	jsonResp["value"] = Rotator->getDHCPFlag();
+	jsonResp["value"] = globalConfig->getDHCPFlag();
 	serializeJson(jsonResp, sResp);
 	DBPrintln(String(__func__) + " : sResp : " + sResp);
 
@@ -1802,16 +1803,16 @@ void ipAddressValue(Request &req, Response &res)
 		}
 		else {
 			if(FormData["value"].is<String>()) {
-				Rotator->setIPAddress(FormData["value"]);
+				globalConfig->setIPAddress(FormData["value"]);
 			}
 		}
 	}
 
-	if(Rotator->getDHCPFlag()) {
-		jsonResp["value"] = String(RotatorClass::IpAddress2String(domeEthernet.localIP()));
+	if(globalConfig->getDHCPFlag()) {
+		jsonResp["value"] = String(IpAddress2String(domeEthernet.localIP()));
 	}
 	else {
-		jsonResp["value"] = Rotator->getIPAddress();
+		jsonResp["value"] = globalConfig->getIPAddress();
 	}
 	serializeJson(jsonResp, sResp);
 	DBPrintln(String(__func__) + " : sResp : " + sResp);
@@ -1834,16 +1835,16 @@ void subnetMaskValue(Request &req, Response &res)
 		}
 		else {
 			if(FormData["value"].is<String>()) {
-				Rotator->setIPSubnetMask(FormData["value"]);
+				globalConfig->setIPSubnetMask(FormData["value"]);
 			}
 		}
 	}
 
-	if(Rotator->getDHCPFlag()) {
-		jsonResp["value"] = String(RotatorClass::IpAddress2String(domeEthernet.subnetMask()));
+	if(globalConfig->getDHCPFlag()) {
+		jsonResp["value"] = String(IpAddress2String(domeEthernet.subnetMask()));
 	}
 	else {
-		jsonResp["value"] = Rotator->getIPSubnetMask();
+		jsonResp["value"] = globalConfig->getIPSubnetMask();
 	}
 
 	serializeJson(jsonResp, sResp);
@@ -1867,16 +1868,16 @@ void ipGatewayValue(Request &req, Response &res)
 		}
 		else {
 			if(FormData["value"].is<String>()) {
-				Rotator->setIPGateway(FormData["value"]);
+				globalConfig->setIPGateway(FormData["value"]);
 			}
 		}
 	}
 
-	if(Rotator->getDHCPFlag()) {
-		jsonResp["value"] = String(RotatorClass::IpAddress2String(domeEthernet.gatewayIP()));
+	if(globalConfig->getDHCPFlag()) {
+		jsonResp["value"] = String(IpAddress2String(domeEthernet.gatewayIP()));
 	}
 	else {
-		jsonResp["value"] = Rotator->getIPGateway();
+		jsonResp["value"] = globalConfig->getIPGateway();
 	}
 
 	serializeJson(jsonResp, sResp);
@@ -1893,7 +1894,7 @@ void restoreNetworkDefaults(Request &req, Response &res)
 	String sResp;
 
 	if(req.method() == Request::PUT) {
-		Rotator->resetNetworkToDefaults();
+		globalConfig->resetNetworkToDefaults();
 	}
 
 	jsonResp["value"] = "Restored";
@@ -2549,7 +2550,7 @@ void uiResetToFactory(Request &req, Response &res)
 		ReceiveWiFi(shutterClient);
 	}
 
-	Rotator->resetAlltoDefault();
+	globalConfig->resetAlltoDefault();
 }
 
 

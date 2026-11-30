@@ -5,42 +5,11 @@
 //
 //
 
-#include <Preferences.h>
 #include <FastAccelStepper.h>
 #include <nvs_flash.h>
 #include "StopWatch.h"
 #include "config.h"
 
-typedef struct IPCONFIG {
-	bool            bUseDHCP;
-	IPAddress       ip;
-	IPAddress       dns;
-	IPAddress       gateway;
-	IPAddress       subnetMask;
-} IPConfig;
-
-#ifdef USE_WIFI
-typedef struct WIFICONFIG {
-	IPAddress       ip;
-	String 			sSSID;
-	String			sPassword;
-} WIFIConfig;
-#endif // USE_WIFI
-
-typedef struct RotatorConfiguration {
-	long            stepsPerRotation;
-	long            acceleration;
-	long            maxSpeed;
-	bool            reversed;
-	float           homeAzimuth;
-	float           parkAzimuth;
-	int             conditionsAction;
-	IPConfig        ipConfig;
-#ifdef USE_WIFI
-	// Use WiFi instead of XBee
-	WIFIConfig		wifiIpConfig;
-#endif
-} Configuration;
 
 
 enum HomeStatuses { NOT_AT_HOME, HOMED, ATHOME };
@@ -159,29 +128,8 @@ public:
 	void		ButtonWestCheck();
 	bool 		checkBoundaries(float dTargetAz, float dDomeAz, float dMargin);
 
-	void        getIpConfig(IPConfig &config);
-	bool        getDHCPFlag();
-	void        setDHCPFlag(bool bUseDHCP);
-	String      getIPAddress();
-	void        setIPAddress(String ipAddress);
-	String      getIPSubnetMask();
-	void        setIPSubnetMask(String subnetMask);
-	String      getIPGateway();
-	void        setIPGateway(String ipGateway);
-	void		resetNetworkToDefaults();
-
-	void		resetAlltoDefault();
-
-#ifdef USE_WIFI
-	String      getSSID();
-	void        setSSID(String sSSID);
-	void		getWiFiConfig(WIFIConfig &config);
-	void		setWifiDefault();
-#endif // USE_WIFI
-
-	static String IpAddress2String(const IPAddress& ipAddress);
 private:
-	Configuration   m_Config;
+	RotatorConfiguration   m_Config;
 	Preferences 	m_preferences;
 
 	// Rotator
@@ -321,15 +269,6 @@ void RotatorClass::LoadConfig()
 	DBPrintln("RotatorClass::LoadConfig");
 
 	m_preferences.begin("RTI_Dome", false);
-	nvsInitDone = m_preferences.isKey("nvsInit");
-	if(!nvsInitDone) {
-		DBPrintln("Initializing NVS");
-		m_preferences.end();
-		nvs_flash_erase();
-		nvs_flash_init();
-		m_preferences.begin("RTI_Dome", false);
-		m_preferences.putBool("nvsInit", true);
-	}
 	m_Config.stepsPerRotation = m_preferences.getLong("stepsPerRot",STEPS_DEFAULT);
 	m_Config.acceleration = m_preferences.getLong("acceleration",ACCELERATION);
 	m_Config.maxSpeed = m_preferences.getLong("maxSpeed",MAX_SPEED);
@@ -338,17 +277,6 @@ void RotatorClass::LoadConfig()
 	m_Config.parkAzimuth = m_preferences.getFloat("parkAzimuth", 0.0f);
 	m_Config.conditionsAction = m_preferences.getInt("condAction", DO_NOTHING);
 
-	m_Config.ipConfig.bUseDHCP = m_preferences.getBool("bUseDHCP", true);
-	m_Config.ipConfig.ip.fromString(m_preferences.getString("ip","192.168.1.9"));
-	m_Config.ipConfig.dns.fromString(m_preferences.getString("dns","1.1.1.1"));
-	m_Config.ipConfig.gateway.fromString(m_preferences.getString("gateway","192.168.1.1"));
-	m_Config.ipConfig.subnetMask.fromString(m_preferences.getString("subnetMask","255.255.255.0"));
-#ifdef USE_WIFI
-	m_Config.wifiIpConfig.ip.fromString(m_preferences.getString("wifi_ip","172.31.255.1"));
-	m_Config.wifiIpConfig.sSSID = m_preferences.getString("AP_SSID", "RTIShutter");
-	m_Config.wifiIpConfig.sPassword = m_preferences.getString("AP_Password", "RTIShutter");
-#endif // USE_WIFI
-
 	DBPrintln("maxSpeed          : " + String(m_Config.maxSpeed));
 	DBPrintln("acceleration      : " + String(m_Config.acceleration));
 	DBPrintln("stepsPerRotation  : " + String(m_Config.stepsPerRotation));
@@ -356,172 +284,7 @@ void RotatorClass::LoadConfig()
 	DBPrintln("homeAzimuth       : " + String(m_Config.homeAzimuth));
 	DBPrintln("parkAzimuth       : " + String(m_Config.parkAzimuth));
 	DBPrintln("conditionsAction  : " + String(m_Config.conditionsAction));
-	DBPrintln("ipConfig.bUseDHCP : " + String(m_Config.ipConfig.bUseDHCP?"Yes":"No"));
-	DBPrintln("ipConfig.ip       : " + IpAddress2String(m_Config.ipConfig.ip));
-	DBPrintln("ipConfig.dns      : " + IpAddress2String(m_Config.ipConfig.dns));
-	DBPrintln("ipConfig.gateway  : " + IpAddress2String(m_Config.ipConfig.gateway));
-	DBPrintln("ipConfig.subnet   : " + IpAddress2String(m_Config.ipConfig.subnetMask));
-#ifdef USE_WIFI
-	DBPrintln("wifiIpConfig.ip        : " + IpAddress2String(m_Config.wifiIpConfig.ip));
-	DBPrintln("wifiIpConfig.sSSID     : " + m_Config.wifiIpConfig.sSSID);
-	DBPrintln("wifiIpConfig.sPassword : " + m_Config.wifiIpConfig.sPassword);
-#endif
 	m_preferences.end();
-}
-
-void RotatorClass::getIpConfig(IPConfig &config)
-{
-	config.bUseDHCP = m_Config.ipConfig.bUseDHCP;
-	config.ip = m_Config.ipConfig.ip;
-	config.dns = m_Config.ipConfig.dns;
-	config.gateway = m_Config.ipConfig.gateway;
-	config.subnetMask = m_Config.ipConfig.subnetMask;
-}
-
-
-bool RotatorClass::getDHCPFlag()
-{
-	return m_Config.ipConfig.bUseDHCP;
-}
-
-void RotatorClass::setDHCPFlag(bool bUseDHCP)
-{
-	m_Config.ipConfig.bUseDHCP = bUseDHCP;
-	DBPrintln("New bUseDHCP : " + bUseDHCP?"Yes":"No");
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putBool("bUseDHCP", bUseDHCP);
-	m_preferences.end();
-}
-
-String RotatorClass::getIPAddress()
-{
-	return IpAddress2String(m_Config.ipConfig.ip);
-}
-
-void RotatorClass::setIPAddress(String ipAddress)
-{
-	m_Config.ipConfig.ip.fromString(ipAddress);
-	DBPrintln("New IP address : " + IpAddress2String(m_Config.ipConfig.ip));
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putString("ip", ipAddress);
-	m_preferences.end();
-}
-
-String RotatorClass::getIPSubnetMask()
-{
-	return IpAddress2String(m_Config.ipConfig.subnetMask);
-}
-
-void RotatorClass::setIPSubnetMask(String subnetMask)
-{
-	m_Config.ipConfig.subnetMask.fromString(subnetMask);
-	DBPrintln("New subnet mask : " + subnetMask);
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putString("subnetMask", subnetMask);
-	m_preferences.end();
-}
-
-String RotatorClass::getIPGateway()
-{
-	return IpAddress2String(m_Config.ipConfig.gateway);
-}
-
-void RotatorClass::setIPGateway(String ipGateway)
-{
-	m_Config.ipConfig.gateway.fromString(ipGateway);
-	DBPrintln("New gateway : " + ipGateway);
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putString("gateway", ipGateway);
-	m_preferences.end();
-}
-
-void RotatorClass::resetNetworkToDefaults()
-{
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.remove("bUseDHCP");
-	m_preferences.remove("ip");
-	m_preferences.remove("subnetMask");
-	m_preferences.remove("gateway");
-	m_preferences.remove("dns");
-
-#ifdef USE_WIFI
-	m_preferences.remove("wifi_ip");
-	m_preferences.remove("AP_SSID");
-	m_preferences.remove("AP_Password");
-#endif
-	m_preferences.end();
-
-	// reload defaults
-	m_preferences.begin("RTI_Dome", false);
-	m_Config.ipConfig.bUseDHCP = m_preferences.getBool("bUseDHCP", true);
-	m_Config.ipConfig.ip.fromString(m_preferences.getString("ip","192.168.1.9"));
-	m_Config.ipConfig.dns.fromString(m_preferences.getString("dns","192.168.1.1"));
-	m_Config.ipConfig.gateway.fromString(m_preferences.getString("gateway","1.1.1.1"));
-	m_Config.ipConfig.subnetMask.fromString(m_preferences.getString("subnetMask","255.255.255.0"));
-#ifdef USE_WIFI
-	m_Config.wifiIpConfig.ip.fromString(m_preferences.getString("wifi_ip","172.31.255.1"));
-	m_Config.wifiIpConfig.sSSID = m_preferences.getString("AP_SSID", "RTIShutter");
-	m_Config.wifiIpConfig.sPassword = m_preferences.getString("AP_Password", "RTIShutter");
-#endif // USE_WIFI
-	m_preferences.end();
-}
-
-void RotatorClass::resetAlltoDefault()
-{
-	DBPrintln("Resetting do factory defaults");
-	DBPrintln("Initializing NVS");
-	nvs_flash_erase();
-	nvs_flash_init();
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putBool("nvsInit", true);
-	m_preferences.end();
-	ESP.restart();
-}
-
-#ifdef USE_WIFI
-String RotatorClass::getSSID()
-{
-	return m_Config.wifiIpConfig.sSSID;
-}
-
-void RotatorClass::setSSID(String sSSID)
-{
-	m_Config.wifiIpConfig.sSSID = sSSID;
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putString("AP_SSID", sSSID);
-	m_preferences.end();
-}
-
-
-void RotatorClass::getWiFiConfig(WIFIConfig &config)
-{
-	config.ip = m_Config.wifiIpConfig.ip;
-	config.sSSID = m_Config.wifiIpConfig.sSSID;
-	config.sPassword = m_Config.wifiIpConfig.sPassword;
-}
-#endif
-
-void RotatorClass::setWifiDefault()
-{
-	DBPrintln("Resseting WiFi to default SSID and IP");
-
-	m_Config.wifiIpConfig.ip.fromString("172.31.255.1");
-	m_Config.wifiIpConfig.sSSID = "RTIShutter";
-	m_Config.wifiIpConfig.sPassword = "RTIShutter";
-
-	m_preferences.begin("RTI_Dome", false);
-	m_preferences.putString("wifi_ip","172.31.255.1");
-	m_preferences.putString("AP_SSID","RTIShutter");
-	m_preferences.putString("AP_Password","RTIShutter");
-	m_preferences.end();
-}
-
-String RotatorClass::IpAddress2String(const IPAddress& ipAddress)
-{
-  return String(ipAddress[0]) + String(".") +
-  		String(ipAddress[1]) + String(".") +
-		String(ipAddress[2]) + String(".") +
-		String(ipAddress[3]);
 }
 
 //

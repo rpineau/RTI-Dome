@@ -32,6 +32,7 @@ bool firstLoop = true;
 #include <HTTPUpdateServer.h>
 #endif
 
+
 byte MAC_Address[6];
 String sHostname;
 IPConfig ServerConfig;
@@ -129,6 +130,7 @@ void PingWiFiShutter();
 void requestWiFiShutterData();
 #endif
 void Abort();
+void syncTime();
 
 #ifdef USE_ALPACA
 #include "AlpacaAPI.h"
@@ -159,6 +161,8 @@ void setup()
 	DBPrintln("========== RTI-Zone controller booting ==========");
 #endif
 #endif
+	globalConfig = new controllerConfig();
+	globalConfig->loadConfig();
 
 	digitalWrite(ETHERNET_RESET, 0);
 	pinMode(ETHERNET_RESET, OUTPUT);
@@ -321,7 +325,7 @@ void MotorTask(void *)
 void configureEthernet()
 {
         DBPrintln("========== Configuring Ethernet ==========");
-        Rotator->getIpConfig(ServerConfig);
+        globalConfig->getIpConfig(ServerConfig);
         ethernetPresent =  initEthernet(ServerConfig.bUseDHCP,
 										ServerConfig.ip,
 										ServerConfig.dns,
@@ -420,7 +424,7 @@ bool initEthernet(bool bUseDHCP, IPAddress ip, IPAddress dns, IPAddress gateway,
 
 	DBPrintln("========== Checking hardware status ==========");
 	DBPrintln("W5500 Ok.");
-	DBPrintln("W5500 IP = " + RotatorClass::IpAddress2String(domeEthernet.localIP()));
+	DBPrintln("W5500 IP = " + IpAddress2String(domeEthernet.localIP()));
 #ifdef DEBUG
 	char macBuffer[20];
 	snprintf(macBuffer,20,"%02x:%02x:%02x:%02x:%02x:%02x",
@@ -435,7 +439,7 @@ bool initEthernet(bool bUseDHCP, IPAddress ip, IPAddress dns, IPAddress gateway,
 
 	DBPrintln("Server ready");
 
-	sLocalIPAdress = RotatorClass::IpAddress2String(domeEthernet.localIP());
+	sLocalIPAdress = IpAddress2String(domeEthernet.localIP());
 	return true;
 }
 
@@ -481,9 +485,9 @@ void configureWiFi()
 	}
 
 	DBPrintln("========== Configuring WiFi ==========");
-	Rotator->getWiFiConfig(wifiConfig);
-	if(Rotator->getSSID().length() < 1) {
-		Rotator->setWifiDefault();
+	globalConfig->getWiFiConfig(wifiConfig);
+	if(globalConfig->getSSID().length() < 1) {
+		globalConfig->setWifiDefault();
 	}
 	wifiPresent = initWiFi(wifiConfig.ip,
 								String(wifiConfig.sSSID),
@@ -506,7 +510,7 @@ bool initWiFi(IPAddress ip, String sSSID, String sPassword)
 	}
 	shutterWiFi.softAPConfig(ip, ip, IPAddress(255,255,255,0));
 	shutterWiFi.setHostname(sSSID.c_str());
-	DBPrintln("WiFi IP = " + RotatorClass::IpAddress2String(WiFi.softAPIP()));
+	DBPrintln("WiFi IP = " + IpAddress2String(WiFi.softAPIP()));
 
 	if(shutterServer) {
 		shutterServer->stop();
@@ -1068,49 +1072,49 @@ void ProcessCommand(int nSource)
 
 		case IP_DHCP:
 			if (hasValue) {
-				Rotator->setDHCPFlag(value.toInt() == 0 ? false : true);
+				globalConfig->setDHCPFlag(value.toInt() == 0 ? false : true);
 			}
-			serialMessage = String(IP_DHCP) + String( Rotator->getDHCPFlag()? "1" : "0");
+			serialMessage = String(IP_DHCP) + String( globalConfig->getDHCPFlag()? "1" : "0");
 			break;
 
 		case IP_ADDRESS:
 			if (hasValue) {
-				Rotator->setIPAddress(value);
-				Rotator->getIpConfig(ServerConfig);
+				globalConfig->setIPAddress(value);
+				globalConfig->getIpConfig(ServerConfig);
 			}
 			if(!ServerConfig.bUseDHCP)
-				serialMessage = String(IP_ADDRESS) + String(Rotator->getIPAddress());
+				serialMessage = String(IP_ADDRESS) + String(globalConfig->getIPAddress());
 			else {
-				serialMessage = String(IP_ADDRESS) + String(RotatorClass::IpAddress2String(domeEthernet.localIP()));
+				serialMessage = String(IP_ADDRESS) + String(IpAddress2String(domeEthernet.localIP()));
 			}
 			break;
 
 		case IP_SUBNET:
 			if (hasValue) {
-				Rotator->setIPSubnetMask(value);
-				Rotator->getIpConfig(ServerConfig);
+				globalConfig->setIPSubnetMask(value);
+				globalConfig->getIpConfig(ServerConfig);
 			}
 			if(!ServerConfig.bUseDHCP)
-				serialMessage = String(IP_SUBNET) + String(Rotator->getIPSubnetMask());
+				serialMessage = String(IP_SUBNET) + String(globalConfig->getIPSubnetMask());
 			else {
-				serialMessage = String(IP_SUBNET) + String(RotatorClass::IpAddress2String(domeEthernet.subnetMask()));
+				serialMessage = String(IP_SUBNET) + String(IpAddress2String(domeEthernet.subnetMask()));
 			}
 			break;
 
 		case IP_GATEWAY:
 			if (hasValue) {
-				Rotator->setIPGateway(value);
-				Rotator->getIpConfig(ServerConfig);
+				globalConfig->setIPGateway(value);
+				globalConfig->getIpConfig(ServerConfig);
 			}
 			if(!ServerConfig.bUseDHCP)
-				serialMessage = String(IP_GATEWAY) + String(Rotator->getIPGateway());
+				serialMessage = String(IP_GATEWAY) + String(globalConfig->getIPGateway());
 			else {
-				serialMessage = String(IP_GATEWAY) + String(RotatorClass::IpAddress2String(domeEthernet.gatewayIP()));
+				serialMessage = String(IP_GATEWAY) + String(IpAddress2String(domeEthernet.gatewayIP()));
 			}
 			break;
 
 		case RESTORE_NET_DEFAULT:
-			Rotator->resetNetworkToDefaults();
+			globalConfig->resetNetworkToDefaults();
 			serialMessage = String(RESTORE_NET_DEFAULT);
 			break;
 
@@ -1118,7 +1122,7 @@ void ProcessCommand(int nSource)
 			shutterMessage = String(RESET_ALL) + "#";
 			shutterClient.write(shutterMessage .c_str(), shutterMessage.length());
 			vTaskDelay(250 / portTICK_PERIOD_MS);
-			Rotator->resetAlltoDefault(); // this reboots the ESP.
+			globalConfig->resetAlltoDefault(); // this reboots the ESP.
 			break;
 
 		case REBOOT:
@@ -1169,7 +1173,7 @@ void ProcessCommand(int nSource)
 
 		case SSID:
 			if (hasValue) {
-				Rotator->setSSID(value);
+				globalConfig->setSSID(value);
 				// send new SSID to shutter
 				shutterMessage = String(SHUTTER_SSID) + value + "#";
 				shutterClient.write(shutterMessage .c_str(), shutterMessage.length());
@@ -1177,7 +1181,7 @@ void ProcessCommand(int nSource)
 				// reconfigure wifi
 				configureWiFi();
 			}
-			serialMessage = String(SSID) + Rotator->getSSID();
+			serialMessage = String(SSID) + globalConfig->getSSID();
 			break;
 
 		case SHUTTER_SSID:
@@ -1574,4 +1578,21 @@ void Abort()
 		ReceiveWiFi(shutterClient);
 	}
 #endif
+}
+
+
+void syncTime() {
+  // Set the timezone for your region
+  setenv("TZ", globalConfig->getTZ().c_str(), 1);
+  tzset();
+
+  // Start NTP using the configured server
+  configTime(0, 0, globalConfig->getNtpServer().c_str());
+
+  // Wait until a valid time is received from the NTP server
+  // 1577836800 is the Unix time for Jan 1, 2020
+  time_t now = 0;
+  while (time(&now) < 1577836800) {
+		vTaskDelay(500 / portTICK_PERIOD_MS);
+  }
 }
