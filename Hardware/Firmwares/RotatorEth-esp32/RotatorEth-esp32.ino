@@ -26,11 +26,9 @@ bool firstLoop = true;
 #include <Network.h>
 #include <ESPmDNS.h>
 
-#ifdef USE_OTA_UPDATE
 #pragma message "OTA Update enable"
 #include <WebServer.h>
 #include <HTTPUpdateServer.h>
-#endif
 
 
 byte MAC_Address[6];
@@ -43,10 +41,8 @@ int nbNetworkClient = 0;
 String networkBuffer = "";
 String sLocalIPAdress = "";
 // OTA update stuff
-#ifdef USE_OTA_UPDATE
 WebServer httpServer(OTA_PORT);
 HTTPUpdateServer httpUpdater;
-#endif
 
 #ifdef USE_WIFI
 #pragma message "Local WiFi shutter enable"
@@ -83,6 +79,8 @@ StopWatch PingTimer;
 StopWatch ShutterWatchdog;
 #endif
 
+volatile bool bRestartServers = false;
+
 volatile bool bShutterPresent = false;
 // global variable for condition status
 volatile bool bIsSafe{true};
@@ -98,6 +96,7 @@ const char ERR_NO_DATA = -1;
 #include "dome_commands.h"
 enum CmdSource {SERIAL_CMD, NETWORK_CMD};
 // function prototypes
+bool initEthernetChip();
 void configureEthernet();
 bool initEthernet(bool bUseDHCP, IPAddress ip, IPAddress dns, IPAddress gateway, IPAddress subnetMask, bool bReconfigure);
 void checkForNewTCPClient();
@@ -132,11 +131,10 @@ void requestWiFiShutterData();
 void Abort();
 void syncTime();
 
-#ifdef USE_ALPACA
 #include "AlpacaAPI.h"
 DomeAlpacaServer *AlpacaServer;
 DomeAlpacaDiscoveryServer *AlpacaDiscoveryServer;
-#endif
+
 
 void MotorTask(void *);
 
@@ -178,28 +176,7 @@ void setup()
 #endif
 	xTaskCreatePinnedToCore(MotorTask, "MotorTask", 32768, NULL, 16, NULL,  0);
 
-	domeServer = new NetworkServer(CMD_SERVER_PORT);
-	domeServer->begin();
-
-	attachInterrupt(SPARE1, openShutterButtonInt, FALLING);
-	attachInterrupt(SPARE2, closeShutterButtonInt, FALLING);
-
-#ifdef USE_ALPACA
-	AlpacaDiscoveryServer = new DomeAlpacaDiscoveryServer();
-	AlpacaDiscoveryServer->startServer();
-	AlpacaServer = new DomeAlpacaServer();
-	AlpacaServer->startServer();
-#endif
-	// Start mDNS
-	MDNS.begin(sHostname.c_str());
-	MDNS.addService("http", "tcp", 80); // web ui and Alpaca
-#ifdef USE_OTA_UPDATE
-	DBPrintln("OTA Update server started on port " + String(OTA_PORT));
-	httpUpdater.setup(&httpServer);
-	httpServer.begin();
-	MDNS.addService("OTA_update", "tcp", OTA_PORT);
-	MDNS.addServiceTxt("OTA_update", "tcp", "url", "http://" + sHostname + ".local:" + String(OTA_PORT) + "/update");
-#endif
+	startServers();
 
 	DBPrintln("========== Ready ==========");
 }
@@ -215,6 +192,10 @@ void loop()
 	if(firstLoop) {
 		firstLoop = false;
 		Computer.println("========== Rotator is Ready ==========");
+	}
+
+	if(bRestartServers) {
+		startServers();
 	}
 
 	if(ethernetPresent) {
@@ -252,9 +233,7 @@ void loop()
 
 	CheckForCommands();
 	CheckForConditions();
-#ifdef USE_OTA_UPDATE
 	httpServer.handleClient();
-#endif
 	if(bOpenShutterButtonPressed) {
 		bOpenShutterButtonPressed = false;
 		if(shutterClient.connected()) {
@@ -292,6 +271,52 @@ void loop()
 	taskYIELD();
 }
 
+void startServers()
+{
+	if(bRestartServers){
+		DBPrintln("========== Restarting servers now that we have an IP on Ethernet ==========");
+		DBPrintln("W5500 IP = " + IpAddress2String(domeEthernet.localIP()));
+		if(domeServer) {
+			domeServer->stop();
+			delete domeServer;
+			domeServer = nullptr;
+		}
+		if(AlpacaDiscoveryServer) {
+			AlpacaDiscoveryServer->stopServer();
+			delete AlpacaDiscoveryServer;
+			AlpacaDiscoveryServer = nullptr;
+		}
+		if(AlpacaServer) {
+			AlpacaServer->stopServer();
+			delete AlpacaServer;
+			AlpacaServer = nullptr;
+		}
+		httpServer.stop();
+		MDNS.end();
+		bRestartServers = false;
+
+	}
+
+	domeServer = new NetworkServer(CMD_SERVER_PORT);
+	domeServer->begin();
+
+	attachInterrupt(SPARE1, openShutterButtonInt, FALLING);
+	attachInterrupt(SPARE2, closeShutterButtonInt, FALLING);
+
+	AlpacaDiscoveryServer = new DomeAlpacaDiscoveryServer();
+	AlpacaDiscoveryServer->startServer();
+	AlpacaServer = new DomeAlpacaServer();
+	AlpacaServer->startServer();
+
+	// Start mDNS
+	MDNS.begin(sHostname.c_str());
+	MDNS.addService("http", "tcp", 80); // web ui and Alpaca
+	DBPrintln("OTA Update server started on port " + String(OTA_PORT));
+	httpUpdater.setup(&httpServer);
+	httpServer.begin();
+	MDNS.addService("OTA_update", "tcp", OTA_PORT);
+	MDNS.addServiceTxt("OTA_update", "tcp", "url", "http://" + sHostname + ".local:" + String(OTA_PORT) + "/update");
+}
 //
 // This task does all the motor controls
 //
@@ -339,12 +364,13 @@ void onEvent(arduino_event_id_t event, arduino_event_info_t info)
 			DBPrintln("esp32-eth0");
 			break;
 		case ARDUINO_EVENT_ETH_CONNECTED:
-		DBPrintln("Link up, ETH Connected");
-		configureEthernet();
-		break;
+			DBPrintln("Link up, ETH Connected");
+			configureEthernet();
+			break;
 		case ARDUINO_EVENT_ETH_GOT_IP:
 			DBPrintln("ETH Got IP: '" + String(esp_netif_get_desc(info.got_ip.esp_netif)) +"'");
 			DBPrintln(ETH);
+			bRestartServers = true;
 			break;
 		case ARDUINO_EVENT_ETH_LOST_IP:
 			DBPrintln("ETH Lost IP");

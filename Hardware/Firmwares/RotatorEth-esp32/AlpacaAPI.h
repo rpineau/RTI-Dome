@@ -40,6 +40,7 @@ class DomeAlpacaDiscoveryServer
 public:
 	DomeAlpacaDiscoveryServer(int port=ALPACA_DISCOVERY_PORT);
 	void startServer();
+	void stopServer();
 	int checkForRequest();
 private:
 	NetworkUDP *discoveryServer;
@@ -62,6 +63,13 @@ void DomeAlpacaDiscoveryServer::startServer()
 	}
 	discoveryServer->begin(m_UDPPort);
 	DBPrintln("Alpaca discovery server started on port " + String(m_UDPPort));
+}
+
+void DomeAlpacaDiscoveryServer::stopServer()
+{
+	discoveryServer->stop();
+	delete discoveryServer;
+	discoveryServer = nullptr;
 }
 
 int DomeAlpacaDiscoveryServer::checkForRequest()
@@ -2655,6 +2663,7 @@ class DomeAlpacaServer
 public :
 	DomeAlpacaServer(int port=ALPACA_SERVER_PORT);
 	void startServer();
+	void stopServer();
 	void checkForRequest();
 
 
@@ -2801,6 +2810,18 @@ void DomeAlpacaServer::startServer()
 	DBPrintln("m_AlpacaRestServer started");
 }
 
+void DomeAlpacaServer::stopServer()
+{
+	if(mRestServer) {
+		mRestServer->stop();
+		delete mRestServer;
+		mRestServer = nullptr;
+	}
+	if(m_AlpacaRestServer) {
+		delete m_AlpacaRestServer;
+		m_AlpacaRestServer = nullptr;
+	}
+}
 
 void DomeAlpacaServer::checkForRequest()
 {

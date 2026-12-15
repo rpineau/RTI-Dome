@@ -7,8 +7,8 @@
 #include <Preferences.h>
 #include <nvs_flash.h>
 #include "time.h"
-// #define DEBUG   // enable debug to serial port defined as DebugPort
-// #define DEBUG_TO_COMPUTER // send all debug to usb serial instead of 3 pin serial debug.
+#define DEBUG   // enable debug to serial port defined as DebugPort
+#define DEBUG_TO_COMPUTER // send all debug to usb serial instead of 3 pin serial debug.
 // #define MOTION_LOG	// log all call to a motion function
 #ifdef DEBUG
 #pragma message "Debug messages enabled"
@@ -27,8 +27,6 @@
 
 #define VERSION "3.000"
 
-#define USE_ALPACA
-#define USE_OTA_UPDATE
 // if uncommented, USE_WIFI will enable all code related to the shutter over WiFi.
 // This is useful for people who only want to automate the rotation.
 #define USE_WIFI
@@ -111,9 +109,7 @@ Micro-steps per rotation with a 200 step per rotation stepper and 15.3:1 gearbox
 #define shutterWiFi WiFi
 #endif
 
-#ifdef USE_OTA_UPDATE
 #define OTA_PORT	8080
-#endif
 
 typedef struct IPCONFIG {
 	bool            bUseDHCP;
