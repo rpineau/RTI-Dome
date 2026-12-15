@@ -109,6 +109,9 @@ public:
 	float		GetParkAzimuth();
 	void        SetParkAzimuth(const float);
 
+	void		Park();
+	void		unPark();
+
 	int         GetSeekMode();
 
 	// Homing and Calibration
@@ -520,11 +523,21 @@ void RotatorClass::SetParkAzimuth(const float newPark)
 	m_preferences.end();
 }
 
+void RotatorClass::Park()
+{
+	GoToAzimuth(m_Config.parkAzimuth);
+	bGlobalParked = true;
+}
+
+void unPark()
+{
+	bGlobalParked = false;
+}
+
 int RotatorClass::GetSeekMode()
 {
 	return m_seekMode;
 }
-
 
 //
 // Homing and Calibration

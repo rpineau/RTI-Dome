@@ -1410,7 +1410,6 @@ void doPark(Request &req, Response &res)
 	JsonDocument FormData;
 	bool bParamsOk = false;
 	String sResp;
-	float fParkPos;
 
 	DBPrintln("[ ********** " + String(__func__) + " ********** ]");
 	bParamsOk = getIDs(req, jsonResp, FormData);
@@ -1419,10 +1418,7 @@ void doPark(Request &req, Response &res)
 		AlpacaError_x401(jsonResp, res);
 		return;
 	}
-
-	fParkPos = Rotator->GetParkAzimuth();
-	Rotator->GoToAzimuth(fParkPos);
-	bGlobalParked = true;
+	Rotator->Park();
 
 	jsonResp["ErrorNumber"] = 0;
 	jsonResp["ErrorMessage"] = "";
@@ -2406,8 +2402,7 @@ void uiParkDome(Request &req, Response &res)
 	String sResp;
 	float fParkAz;
 
-	fParkAz = Rotator->GetParkAzimuth();
-	Rotator->GoToAzimuth(fParkAz);
+	Rotator->Park();
 	jsonResp["value"] = PARKING;
 	serializeJson(jsonResp, sResp);
 	DBPrintln(String(__func__) + " : sResp : " + sResp);
@@ -2482,7 +2477,6 @@ void uiCloseShutter(Request &req, Response &res)
 {
 	JsonDocument jsonResp;
 	String sResp;
-	float fParkAz;
 
 	bCloseShutterButtonPressed = true;
 	jsonResp["value"] = A_CLOSING;
@@ -2541,7 +2535,6 @@ void uiResetToFactory(Request &req, Response &res)
 {
 	JsonDocument jsonResp;
 	String sResp;
-	float fParkAz;
 
 	jsonResp["value"] = "Resetting to factory";
 	serializeJson(jsonResp, sResp);
@@ -2790,7 +2783,7 @@ void DomeAlpacaServer::startServer()
 	m_AlpacaRestServer->use("/setup/shutterActuatorDelay", &shutterActuatorDelay);
 #endif
 
-	// endpoint to control the dome directly, used by thew web interface
+	// endpoint to control the dome directly, used by the web interface
 	m_AlpacaRestServer->put("/setup/homeDome", &uiHomeDome);
 	m_AlpacaRestServer->put("/setup/parkDome", &uiParkDome);
 	m_AlpacaRestServer->put("/setup/gotoAzimuth", &uiGotoAzimuth);

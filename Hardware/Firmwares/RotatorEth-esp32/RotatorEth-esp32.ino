@@ -62,7 +62,6 @@ RemoteShutterClass RemoteShutter;
 
 String computerBuffer = "";
 
-bool bGlobalParked = false; // use to the run check doesn't continuously try to park
 
 RotatorClass *Rotator = NULL;
 
@@ -722,7 +721,6 @@ void CheckForConditions()
 	bool bCurrentCondition = Rotator->GetConditionsStatus();
 
 	// float nPosition;
-	float dParkPos;
 	if(bIsSafe != bCurrentCondition) { // was there a state change ?
 		bIsSafe = bCurrentCondition;
 #ifdef USE_WIFI
@@ -744,13 +742,8 @@ void CheckForConditions()
 		}
 
 		if (Rotator->GetConditionsAction() == PARK && !bGlobalParked) {
-			dParkPos = Rotator->GetParkAzimuth();
-#ifdef MOTION_LOG
-			logMotion("Conditions:Park", dParkPos);
-#endif
 			DBPrintln("Bad Conditions -> Parking");
-			Rotator->GoToAzimuth(dParkPos);
-			bGlobalParked = true;
+			Rotator->Park();
 		}
 	// keep telling the shutter about the Conditions status
 #ifdef USE_WIFI
@@ -772,8 +765,7 @@ void checkShuterLowVoltage()
 #ifdef MOTION_LOG
 		logMotion(__func__, Rotator->GetParkAzimuth());
 #endif
-		 Rotator->GoToAzimuth(Rotator->GetParkAzimuth()); // we need to park so we can recharge the shutter battery
-		 bGlobalParked = true;
+		Rotator->Park();
 	}
 }
 

@@ -111,6 +111,9 @@ Micro-steps per rotation with a 200 step per rotation stepper and 15.3:1 gearbox
 
 #define OTA_PORT	8080
 
+bool bGlobalParked = false; // use to the run check doesn't continuously try to park
+
+
 typedef struct IPCONFIG {
 	bool            bUseDHCP;
 	IPAddress       ip;
