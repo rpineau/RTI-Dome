@@ -164,15 +164,12 @@ void setup()
 	globalConfig = new controllerConfig();
 	globalConfig->loadConfig();
 
-	digitalWrite(ETHERNET_RESET, 0);
-	pinMode(ETHERNET_RESET, OUTPUT);
 	Computer.begin(115200);
 
 	Rotator = new RotatorClass();
 	Rotator->motorStop();
 	Rotator->Stop();
-	Network.begin();
-	configureEthernet();
+	initEthernetChip(); // start network and init W5500
 
 #ifdef USE_WIFI
 	bSentHello = false;
@@ -333,51 +330,58 @@ void configureEthernet()
 										ServerConfig.subnetMask);
 }
 
-#ifdef DEBUG
 void onEvent(arduino_event_id_t event, arduino_event_info_t info)
 {
-  switch (event) {
-    case ARDUINO_EVENT_ETH_START:
-      DBPrintln("ETH Started");
-      //set eth hostname here
-      DBPrintln("esp32-eth0");
-      break;
-    case ARDUINO_EVENT_ETH_CONNECTED:
-      DBPrintln("ETH Connected");
-      break;
-    case ARDUINO_EVENT_ETH_GOT_IP:
-      DBPrintln("ETH Got IP: '" + String(esp_netif_get_desc(info.got_ip.esp_netif)) +"'");
-      DBPrintln(ETH);
-      break;
-    case ARDUINO_EVENT_ETH_LOST_IP:
-      DBPrintln("ETH Lost IP");
-      break;
-    case ARDUINO_EVENT_ETH_DISCONNECTED:
-      DBPrintln("ETH Disconnected");
-      break;
-    case ARDUINO_EVENT_ETH_STOP:
-      DBPrintln("ETH Stopped");
-      break;
-    default:
-      break;
-  }
+	switch (event) {
+		case ARDUINO_EVENT_ETH_START:
+			DBPrintln("ETH Started");
+			//set eth hostname here
+			DBPrintln("esp32-eth0");
+			break;
+		case ARDUINO_EVENT_ETH_CONNECTED:
+		DBPrintln("Link up, ETH Connected");
+		configureEthernet();
+		break;
+		case ARDUINO_EVENT_ETH_GOT_IP:
+			DBPrintln("ETH Got IP: '" + String(esp_netif_get_desc(info.got_ip.esp_netif)) +"'");
+			DBPrintln(ETH);
+			break;
+		case ARDUINO_EVENT_ETH_LOST_IP:
+			DBPrintln("ETH Lost IP");
+			break;
+		case ARDUINO_EVENT_ETH_DISCONNECTED:
+			DBPrintln("ETH Disconnected");
+			break;
+		case ARDUINO_EVENT_ETH_STOP:
+			DBPrintln("ETH Stopped");
+			break;
+		default:
+			break;
+	}
 }
-#endif
+
+bool initEthernetChip()
+{
+	Serial.println("========== Init Ethernet ==========");
+	digitalWrite(ETHERNET_RESET, 0);
+	pinMode(ETHERNET_RESET, OUTPUT);
+	resetChip(ETHERNET_RESET);
+	Network.begin();
+	Network.onEvent(onEvent);
+	SPI.begin(ETH_SPI_SCK, ETH_SPI_MISO, ETH_SPI_MOSI, ETH_PHY_CS);
+	// W5500 configuration
+	if(!ETH.begin(ETH_PHY_TYPE, ETH_PHY_ADDR, ETH_PHY_CS, ETH_PHY_IRQ, ETH_PHY_RST, SPI)) {
+		Serial.println("NO HARDWARE !!!");
+		return false;
+	}
+	return true;
+}
+
 bool initEthernet(bool bUseDHCP, IPAddress ip, IPAddress dns, IPAddress gateway, IPAddress subnetMask)
 {
 	bool bDhcpOk;
 	int nTimeout = 0;
-#ifdef DEBUG
-	Network.onEvent(onEvent); // this is just for debugging
-#endif
-	DBPrintln("========== Init Ethernet ==========");
-	// resetChip(ETHERNET_RESET);
-	SPI.begin(ETH_SPI_SCK, ETH_SPI_MISO, ETH_SPI_MOSI);
-	// network configuration
-	if(!ETH.begin(ETH_PHY_TYPE, ETH_PHY_ADDR, ETH_PHY_CS, ETH_PHY_IRQ, ETH_PHY_RST, SPI)) {
-		DBPrintln("NO HARDWARE !!!");
-		return false;
-	}
+
 	nbNetworkClient = 0;
 	// set an ip so we can get the link status
 	domeEthernet.config(ip, gateway, subnetMask);
