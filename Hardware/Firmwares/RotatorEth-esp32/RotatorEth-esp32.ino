@@ -145,6 +145,7 @@ void setup()
 #ifdef MOTION_LOG
 	logMotion(resetReasonName(esp_reset_reason()));
 #endif
+	Network.begin();
 
 #ifdef USE_WIFI
 	nbWiFiClient = 0;
@@ -166,7 +167,7 @@ void setup()
 	Rotator = new RotatorClass();
 	Rotator->motorStop();
 	Rotator->Stop();
-	initEthernetChip(); // start network and init W5500
+	initEthernetChip(); // init W5500
 
 #ifdef USE_WIFI
 	bSentHello = false;
@@ -391,7 +392,6 @@ bool initEthernetChip()
 	digitalWrite(ETHERNET_RESET, 0);
 	pinMode(ETHERNET_RESET, OUTPUT);
 	resetChip(ETHERNET_RESET);
-	Network.begin();
 	Network.onEvent(onEvent);
 	SPI.begin(ETH_SPI_SCK, ETH_SPI_MISO, ETH_SPI_MOSI, ETH_PHY_CS);
 	// W5500 configuration

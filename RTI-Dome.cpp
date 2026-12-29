@@ -64,7 +64,7 @@ CRTIDome::CRTIDome()
 #if defined(WIN32)
 	m_sLogfilePath = getenv("HOMEDRIVE");
 	m_sLogfilePath += getenv("HOMEPATH");
-	m_sLogfilePath += "\\RTI-Dome-Log.txt";
+	m_sLogfilePath += "\\RTI-RoR-Log.txt";
 #else
 	m_sLogfilePath = getenv("HOME");
 	m_sLogfilePath += "/RTI-Dome-Log.txt";
