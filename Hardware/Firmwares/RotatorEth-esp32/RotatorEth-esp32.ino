@@ -142,9 +142,17 @@ void MotorTask(void *);
 //
 void setup()
 {
+	const TickType_t xDelay = 100 / portTICK_PERIOD_MS;
 #ifdef MOTION_LOG
 	logMotion(resetReasonName(esp_reset_reason()));
 #endif
+	if(esp_reset_reason() != ESP_RST_POWERON) { // make sure the wifi stack is cleared after a reboot for firmware update
+		esp_wifi_stop();
+		vTaskDelay(xDelay/2);
+
+		esp_wifi_deinit();
+		vTaskDelay(xDelay/2);
+	}
 	Network.begin();
 
 #ifdef USE_WIFI

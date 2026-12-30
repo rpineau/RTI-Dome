@@ -738,6 +738,10 @@ void RotatorClass::Run()
 			}
 			xSemaphoreGive(m_mutex);
 		}
+	}
+	else {
+		// update m_seekMode;
+		m_seekMode = NOT_MOVING;
 	} // end if (m_bWasRunning)
 }
 

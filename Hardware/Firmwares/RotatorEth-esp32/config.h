@@ -25,7 +25,7 @@
 #define DBPrintHex(x)
 #endif // DEBUG
 
-#define VERSION "3.000"
+#define VERSION "3.001"
 
 // if uncommented, USE_WIFI will enable all code related to the shutter over WiFi.
 // This is useful for people who only want to automate the rotation.
