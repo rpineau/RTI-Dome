@@ -18,6 +18,19 @@ servers:
       default: 192.168.1.9
       description: The hostname or ip address.
 paths:
+  /setup/version:
+    get:
+      summary: Get the controller firmware version
+      description: 'Retrieve the controller firmware version.'
+      operationId: getVersion
+      responses:
+        '200':
+          description: Firmware version value successfully retrieved
+        '400':
+          $ref: '#/components/responses/Response400'
+      tags:
+      - Information
+
   /setup/homePosition:
     get:
       summary: Get the controller home position
