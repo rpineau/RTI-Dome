@@ -16,7 +16,8 @@
 #include <math.h>
 #include <string.h>
 #include <time.h>
-#ifdef SB_MAC_BUILD
+
+#ifndef WIN32
 #include <unistd.h>
 #endif
 // C++ includes
@@ -44,207 +45,224 @@
 #define MAX_READ_WAIT_TIMEOUT 25
 #define NB_RX_WAIT 10
 #define ND_LOG_BUFFER_SIZE 256
-#define PANID_TIMEOUT 15    // in seconds
-#define RAIN_CHECK_INTERVAL 10
-
-#define PLUGIN_VERSION      1.26
+#define SSID_TIMEOUT 15    // in seconds
+#define SAFE_CHECK_INTERVAL 10
+#define SSID_MAX_LENGTH		32
+#define PLUGIN_VERSION      2.00
 #define PLUGIN_ID   1
 
-// #define PLUGIN_DEBUG 2
+#define PLUGIN_DEBUG 2
+
+
+#include "dome_commands.h"
 
 // Error code
-enum RTIDomeErrors {PLUGIN_OK=0, NOT_CONNECTED, CANT_CONNECT, BAD_CMD_RESPONSE, COMMAND_FAILED, COMMAND_TIMEOUT, ERR_RAINING, ERR_BATTERY_LOW};
+enum RTIDomeErrors {PLUGIN_OK=0, NOT_CONNECTED, CANT_CONNECT, BAD_CMD_RESPONSE, COMMAND_FAILED, COMMAND_TIMEOUT, ERR_UNSAFE, ERR_BATTERY_LOW};
 enum RTIDomeShutterState { OPEN=0 , CLOSED, OPENING, CLOSING, BOTTOM_OPEN, BOTTOM_CLOSED, BOTTOM_OPENING, BOTTOM_CLOSING, SHUTTER_ERROR, FINISHING_OPEN, FINISHING_CLOSE };
-
+enum ShutterOrder {BOTTOM_FIRST = 0, TOP_FIRST};
 enum HomeStatuses {NOT_AT_HOME = 0, HOMED, ATHOME};
-enum RainActions {DO_NOTHING=0, HOME, PARK};
+enum UnsafeActions {DO_NOTHING=0, HOME, PARK};
 enum MoveDirection {MOVE_NEGATIVE = -1, MOVE_NONE, MOVE_POSITIVE};
 // RG-11
-enum RainSensorStates {RAINING= 0, NOT_RAINING, RAIN_UNKNOWN};
+enum ConditionSensorStates {UNSAFE = 0, COND_SAFE, COND_UNKNOWN};
 
 class CRTIDome
 {
 public:
-    CRTIDome();
-    ~CRTIDome();
+	CRTIDome();
+	~CRTIDome();
 
-    int         Connect(const char *pszPort);
-    void        Disconnect(void);
-    const bool  IsConnected(void) { return m_bIsConnected; }
+	int         Connect(const std::string sPortName);
+	void        Disconnect(void);
+	const bool  IsConnected(void) { return m_bIsConnected; }
 
-    void        setSerxPointer(SerXInterface *p) { m_pSerx = p; }
+	void        setSerxPointer(SerXInterface *p) { m_pSerx = p; }
 
-    // Dome commands
-    int syncDome(double dAz, double dEl);
-    int parkDome(void);
-    int unparkDome(void);
-    int gotoAzimuth(double dNewAz);
-    int openShutter();
-    int closeShutter();
-    int getFirmwareVersion(std::string &sVersion, float &fVersion);
-    int getFirmwareVersion(float &fVersion);
-    int getShutterFirmwareVersion(std::string &sVersion, float &fVersion);
-    int goHome();
-    int calibrate();
+	// Dome commands
+	int syncDome(double dAz, double dEl);
+	int parkDome(void);
+	int unparkDome(void);
+	int gotoAzimuth(double dNewAz);
+	int openShutter();
+	int closeShutter();
+	int getFirmwareVersion(std::string &sVersion, float &fVersion);
+	int getFirmwareVersion(float &fVersion);
+	int getShutterFirmwareVersion(std::string &sVersion, float &fVersion);
+	int goHome();
+	int calibrate();
 
-    // command complete functions
-    int isGoToComplete(bool &bComplete);
-    int isOpenComplete(bool &bComplete);
-    int isCloseComplete(bool &bComplete);
-    int isParkComplete(bool &bComplete);
-    int isUnparkComplete(bool &bComplete);
-    int isFindHomeComplete(bool &bComplete);
-    int isCalibratingComplete(bool &bComplete);
+	// command complete functions
+	int isGoToComplete(bool &bComplete);
+	int isOpenComplete(bool &bComplete);
+	int isCloseComplete(bool &bComplete);
+	int isParkComplete(bool &bComplete);
+	int isUnparkComplete(bool &bComplete);
+	int isFindHomeComplete(bool &bComplete);
+	int isCalibratingComplete(bool &bComplete);
 
-    int abortCurrentCommand();
-    int sendShutterHello();
-    int getShutterPresent(bool &bShutterPresent);
-    // getter/setter
-    int getNbTicksPerRev();
-    int setNbTicksPerRev(int nSteps);
+	int abortCurrentCommand();
+	int sendShutterHello();
+	int getShutterPresent(bool &bShutterPresent);
+	// getter/setter
+	int getNbTicksPerRev();
+	int setNbTicksPerRev(int nSteps);
 
-    int getBatteryLevel();
+	int getBatteryLevel();
 
-    double getHomeAz();
-    int setHomeAz(double dAz);
+	double getHomeAz();
+	int setHomeAz(double dAz);
 
-    double getParkAz();
-    int setParkAz(double dAz);
+	double getParkAz();
+	int setParkAz(double dAz);
 
-    double getCurrentAz();
-    double getCurrentEl();
+	double getCurrentAz();
+	double getCurrentEl();
 
-    int getBatteryLevels(double &domeVolts, double &dDomeCutOff, double &dShutterVolts, double &dShutterCutOff);
-    int setBatteryCutOff(double dDomeCutOff, double dShutterCutOff);
+	int getDoubleShutterEnabled(bool &bEnable);
+	int setDoubleShutterEnabled(bool bEnable);
 
-    int getDefaultDir(bool &bNormal);
-    int setDefaultDir(bool bNormal);
+	int getDoubleShutterOrder(bool &bBottomFirst);
+	int setDoubleShutterOrder(bool bBottomFirst);
 
-    int getRainSensorStatus(int &nStatus);
+	int getBatteryLevels(double &domeVolts, double &dDomeCutOff, double &dShutterVolts, double &dShutterCutOff);
+	int setBatteryCutOff(double dDomeCutOff, double dShutterCutOff);
 
-    int getRotationSpeed(int &nSpeed);
-    int setRotationSpeed(int nSpeed);
+	int getDefaultDir(bool &bNormal);
+	int setDefaultDir(bool bNormal);
 
-    int getRotationAcceleration(int &nAcceleration);
-    int setRotationAcceleration(int nAcceleration);
+	int getConditionSensorStatus(int &nStatus);
 
-    int getShutterSpeed(int &nSpeed);
-    int setShutterSpeed(int nSpeed);
+	int getRotationSpeed(int &nSpeed);
+	int setRotationSpeed(int nSpeed);
 
-    int getShutterAcceleration(int &nAcceleration);
-    int setShutterAcceleration(int nAcceleration);
+	int getRotationAcceleration(int &nAcceleration);
+	int setRotationAcceleration(int nAcceleration);
 
-    void setHomeOnPark(const bool bEnabled);
-    void setHomeOnUnpark(const bool bEnabled);
+	int getShutterSpeed(int &nSpeed);
+	int setShutterSpeed(int nSpeed);
+
+	int getShutterAcceleration(int &nAcceleration);
+	int setShutterAcceleration(int nAcceleration);
+
+	void setHomeOnPark(const bool bEnabled);
+	void setHomeOnUnpark(const bool bEnabled);
 
 	int	getSutterWatchdogTimerValue(int &nValue);
 	int	setSutterWatchdogTimerValue(const int &nValue);
 
-    int getRainAction(int &nAction);
-    int setRainAction(const int &nAction);
+	int getConditionAction(int &nAction);
+	int setConditionAction(const int &nAction);
 
-    int getPanId(int &nPanId);
-    int setPanId(const int nPanId);
-    int getShutterPanId(int &nPanId);
-    int isPanIdSet(const int nPanId, bool &bSet);
-    
-    int restoreDomeMotorSettings();
-    int restoreShutterMotorSettings();
-    
-    void enableRainStatusFile(bool bEnable);
-    void getRainStatusFileName(std::string &fName);
-    void writeRainStatus();
+	int getSSID(std::string &sSSID);
+	int setSSID(const std::string sSSID);
+	int getShutterSSID(std::string &sSSID);
+	int isSSIDSet(const std::string sSSID, bool &bSet);
 
-    // network config
-    int getMACAddress(std::string &MACAddress);
-    int reconfigureNetwork();
+	int restoreDomeMotorSettings();
+	int restoreShutterMotorSettings();
 
-    int getUseDHCP(bool &bUseDHCP);
-    int setUseDHCP(bool bUseDHCP);
+	void enableConditionStatusFile(bool bEnable);
+	void getConditionStatusFileName(std::string &fName);
+	void writeConditionStatus();
 
-    int getIpAddress(std::string &IpAddress);
-    int setIpAddress(std::string IpAddress);
+	// network config
+	int getMACAddress(std::string &MACAddress);
+	int reconfigureNetwork();
 
-    int getSubnetMask(std::string &subnetMask);
-    int setSubnetMask(std::string subnetMask);
+	int getUseDHCP(bool &bUseDHCP);
+	int setUseDHCP(bool bUseDHCP);
 
-    int getIPGateway(std::string &IpAddress);
-    int setIPGateway(std::string IpAddress);
+	int getIpAddress(std::string &IpAddress);
+	int setIpAddress(std::string IpAddress);
 
-    
+	int getSubnetMask(std::string &subnetMask);
+	int setSubnetMask(std::string subnetMask);
+
+	int getIPGateway(std::string &IpAddress);
+	int setIPGateway(std::string IpAddress);
+
+	int	getActuatorDelay(int &nDelaySeconds);
+	int	setActuatorDelay(int nDelaySeconds);
+
+#ifdef PLUGIN_DEBUG
+	void log(std::string sLogString);
+#endif
+
+
 protected:
 
-    int             domeCommand(const std::string sCmd, std::string &sResp, char respCmdCode, int nTimeout = MAX_TIMEOUT);
-    int             readResponse(std::string &sResp, int nTimeout = MAX_TIMEOUT);
+	int             deviceCommand(const std::string sCmd, std::string &sResp, char respCmdCode, int nTimeout = MAX_TIMEOUT, char cEndOfResponse = '#');
+	int             readResponse(std::string &sResp, int nTimeout = MAX_TIMEOUT, char cEndOfResponse = '#');
 
-    int             getDomeAz(double &dDomeAz);
-    int             getDomeEl(double &dDomeEl);
-    int             getDomeHomeAz(double &dAz);
-    int             getDomeParkAz(double &dAz);
-    int             getShutterState(int &nState);
-    int             getDomeStepPerRev(int &nStepPerRev);
-    int             setDomeStepPerRev(int nStepPerRev);
+	int             getDomeAz(double &dDomeAz);
+	int             getDomeEl(double &dDomeEl);
+	int             getDomeHomeAz(double &dAz);
+	int             getDomeParkAz(double &dAz);
+	int             getShutterState(int &nState);
+	int             getDomeStepPerRev(int &nStepPerRev);
+	int             setDomeStepPerRev(int nStepPerRev);
 
-    bool            isDomeMoving();
-    bool            isDomeAtHome();
-    int             parseFields(std::string sResp, std::vector<std::string> &svFields, char cSeparator);
+	bool            isDomeMoving();
+	bool            isDomeAtHome();
+	int             parseFields(std::string sResp, std::vector<std::string> &svFields, char cSeparator);
 
-    bool            checkBoundaries(double dGotoAz, double dDomeAz);
-    
-    SerXInterface   *m_pSerx;
+	bool            checkBoundaries(double dTargetAz, double dDomeAz, double dMargin=2.0);
 
-    std::string     m_Port;
-    bool            m_bNetworkConnected;
+	SerXInterface   *m_pSerx;
 
-    bool            m_bIsConnected;
-    bool            m_bParked;
-    bool            m_bShutterOpened;
-    bool            m_bCalibrating;
+	std::string     m_Port;
+	bool            m_bNetworkConnected;
 
-    int             m_nNbStepPerRev;
-    double          m_dShutterBatteryVolts;
-    double          m_dHomeAz;
+	bool            m_bIsConnected;
+	bool            m_bParked;
+	bool            m_bShutterOpened;
+	bool            m_bCalibrating;
 
-    double          m_dParkAz;
+	int             m_nNbStepPerRev;
+	double          m_dShutterBatteryVolts;
+	double          m_dHomeAz;
 
-    double          m_dCurrentAzPosition;
-    double          m_dCurrentElPosition;
+	double          m_dParkAz;
 
-    double          m_dGotoAz;
+	double          m_dCurrentAzPosition;
+	double          m_dCurrentElPosition;
+
+	double          m_dGotoAz;
 
 
-    std::string     m_sFirmwareVersion;
-    float           m_fVersion;
-    std::string     m_sShutterFirmwareVersion;
-    float           m_fShutterVersion;
+	std::string     m_sFirmwareVersion;
+	float           m_fVersion;
+	std::string     m_sShutterFirmwareVersion;
+	float           m_fShutterVersion;
 
-    int             m_nShutterState;
-    bool            m_bShutterOnly; // roll off roof so the arduino is running the shutter firmware only.
-    int             m_nHomingTries;
-    int             m_nGotoTries;
-    bool            m_bParking;
-    bool            m_bUnParking;
-    int             m_nIsRaining;
-    bool            m_bHomeOnPark;
-    bool            m_bHomeOnUnpark;
-    bool            m_bShutterPresent;
+	int             m_nShutterState;
+	bool            m_bShutterOnly; // roll off roof so the arduino is running the shutter firmware only.
+	int             m_nHomingTries;
+	int             m_nGotoTries;
+	bool            m_bParking;
+	bool            m_bUnParking;
+	int             m_nCondition;
+	bool            m_bHomeOnPark;
+	bool            m_bHomeOnUnpark;
+	bool            m_bShutterPresent;
 
-    std::string     m_sRainStatusfilePath;
-    std::ofstream   m_RainStatusfile;
-    bool            m_bSaveRainStatus;
-    int             m_nRainStatus;
-    CStopWatch      m_cRainCheckTimer;
-    
-    std::string     m_IpAddress;
-    std::string     m_SubnetMask;
-    std::string     m_GatewayIP;
-    bool            m_bUseDHCP;
-    
+	std::string     m_sConditionStatusfilePath;
+	std::ofstream   m_ConditionStatusfile;
+	bool            m_bSaveConditionStatus;
+	int             m_nConditionStatus;
+	CStopWatch      m_cConditionCheckTimer;
+
+	std::string     m_IpAddress;
+	std::string     m_SubnetMask;
+	std::string     m_GatewayIP;
+	bool            m_bUseDHCP;
+	int				m_nActuatorDelay;
+	
 #ifdef PLUGIN_DEBUG
-    // timestamp for logs
-    const std::string getTimeStamp();
-    std::ofstream m_sLogFile;
-    std::string m_sLogfilePath;
+	// timestamp for logs
+	const std::string getTimeStamp();
+	std::ofstream m_sLogFile;
+	std::string m_sLogfilePath;
 #endif
 
 };
