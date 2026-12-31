@@ -19,7 +19,6 @@
 #include "Arduino.h"
 #include "config.h"
 
-bool firstLoop = true;
 #include "RotatorClass.h"
 
 #pragma message "Ethernet enabled"
@@ -197,10 +196,6 @@ void loop()
 {
 	String sTmpString;
 	String ShutterAction;
-	if(firstLoop) {
-		firstLoop = false;
-		Computer.println("========== Rotator is Ready ==========");
-	}
 
 	if(bRestartServers) {
 		startServers();
