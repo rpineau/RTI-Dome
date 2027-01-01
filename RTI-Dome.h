@@ -9,13 +9,13 @@
 #define __RTI_Dome__
 
 // standard C includes
-#include <stdlib.h>
-#include <stdio.h>
-#include <ctype.h>
-#include <memory.h>
-#include <math.h>
-#include <string.h>
-#include <time.h>
+//#include <stdlib.h>
+//#include <stdio.h>
+//#include <ctype.h>
+//#include <memory.h>
+//#include <math.h>
+//#include <string.h>
+//#include <time.h>
 
 #ifndef WIN32
 #include <unistd.h>
@@ -30,6 +30,8 @@
 #include <chrono>
 #include <thread>
 #include <ctime>
+#include <cmath>
+#include <cstring>
 
 // SB includes
 #include "../../licensedinterfaces/driverrootinterface.h"

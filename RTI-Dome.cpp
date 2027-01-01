@@ -310,7 +310,7 @@ int CRTIDome::readResponse(std::string &sResp, int nTimeout, char cEndOfResponse
 	int nbTimeouts = 0;
 
 	sResp.clear();
-	memset(pszBuf, 0, SERIAL_BUFFER_SIZE);
+	std::memset(pszBuf, 0, SERIAL_BUFFER_SIZE);
 	pszBufPtr = pszBuf;
 
 	do {
@@ -1383,9 +1383,9 @@ bool CRTIDome::checkBoundaries(double dTargetAz, double dDomeAz, double dMargin)
 	double roundedGotoAz;
 
 	// we need to test "large" depending on the heading error and movement coasting
-	highMark = ceil(dDomeAz)+dMargin;
-	lowMark = ceil(dDomeAz)-dMargin;
-	roundedGotoAz = ceil(dTargetAz);
+	highMark = std::ceil(dDomeAz)+dMargin;
+	lowMark = std::ceil(dDomeAz)-dMargin;
+	roundedGotoAz = std::ceil(dTargetAz);
 
 	if(lowMark < 0 && highMark > 0) { // we're close to 0 degre but above 0
 		if((roundedGotoAz+2) >= 360)
@@ -1647,7 +1647,7 @@ int CRTIDome::isCalibratingComplete(bool &bComplete)
 
 	nErr = getDomeAz(dDomeAz);
 
-	if (ceil(m_dHomeAz) != ceil(dDomeAz)) {
+	if (std::ceil(m_dHomeAz) != std::ceil(dDomeAz)) {
 		// We need to resync the current position to the home position.
 		m_dCurrentAzPosition = m_dHomeAz;
 		syncDome(m_dCurrentAzPosition,m_dCurrentElPosition);
